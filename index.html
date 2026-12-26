@@ -3,22 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>עדכון שעה בצילום מסך</title>
-<meta name="claude:search" content="A Hebrew tool that updates the clock in a phone screenshot. You pick a screenshot, it finds the time in the status bar and replaces it with the current time, keeping size, colour and position. Plain white page with one file button and the resulting image.">
+<title>דני שובבני</title>
+<meta name="description" content="המערכת המתוחכמת לשובבים, לאמיצים">
 <style>
-  :root { color-scheme: light; background: #fff; color: #000; }
-  body { font: 18px system-ui; max-width: 420px; margin: 40px auto; padding: 0 16px; text-align: center; }
-  input { font: inherit; max-width: 100%; }
-  img { width: 100%; margin-top: 16px; border: 1px solid #ccc; }
+  :root {
+    color-scheme: light;
+    --sun: #ffd02e; --ray: #ffc414; --ink: #24123a; --red: #ff4b33; --paper: #fffaf0;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--sun); }
+  body {
+    margin: 0; min-height: 100dvh; padding: 28px 20px 48px; overflow-x: clip;
+    font: 17px/1.5 system-ui, sans-serif; color: var(--ink); text-align: center;
+    background: repeating-conic-gradient(from 0deg at 50% 190px, var(--ray) 0 12deg, var(--sun) 12deg 24deg);
+  }
+  main { max-width: 420px; margin: auto; }
+  #dani { display: block; width: 210px; margin: 0 auto -6px; overflow: visible; }
+  .lid { transform: scaleY(0); transform-box: fill-box; transform-origin: top; animation: blink 5s linear infinite; }
+  @keyframes blink { 0%, 95%, 100% { transform: scaleY(0); } 97%, 98% { transform: scaleY(1); } }
+  h1 {
+    margin: 0; font: 700 clamp(84px, 27vw, 124px)/0.85 system-ui, sans-serif;
+    color: var(--red); rotate: -3deg; -webkit-text-stroke: 10px var(--paper); paint-order: stroke fill;
+    filter: drop-shadow(0 5px 0 var(--ink));
+  }
+  .motto { margin: 22px 0 26px; font-size: 19px; font-weight: 600; text-wrap: balance; }
+  .pick {
+    display: block; padding: 18px 24px; border-radius: 20px; cursor: pointer;
+    background: var(--ink); color: var(--paper); font-size: 21px; font-weight: 600;
+    transition: transform 160ms var(--ease-out);
+  }
+  .pick:active { transform: scale(0.97); }
+  .pick:focus-within { outline: 4px solid var(--paper); outline-offset: 3px; }
+  .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .how { margin: 12px 0 0; }
+  #status { min-height: 1.5em; margin: 20px 0 0; font-size: 20px; font-weight: 600; }
+  #hint { margin: 2px 0 0; text-wrap: balance; }
+  #save { display: inline-block; padding: 10px 16px; color: inherit; font-weight: 600; }
+  #out {
+    display: block; width: 78%; margin: 14px auto 0; border: 9px solid var(--ink); border-radius: 34px;
+    rotate: 1.5deg; transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+  }
+  @starting-style { #out { opacity: 0; transform: translateY(24px) scale(0.95); } }
+  @media (hover: hover) and (pointer: fine) { .pick:hover { transform: translateY(-2px); } .pick:active { transform: scale(0.97); } }
+  @media (prefers-reduced-motion: reduce) {
+    .lid { animation: none; }
+    .pick, .pick:hover, .pick:active { transform: none; }
+    #out { transition: opacity 200ms ease; transform: none !important; }
+  }
 </style>
 </head>
 <body>
-<h1>עדכון שעה בצילום מסך</h1>
-<label>בחירת צילום מסך<br><input type="file" id="file" accept="image/*"></label>
+<main>
+<svg id="dani" viewBox="0 0 240 214" role="img" aria-label="דני שובבני: שעון מעורר עם קרניים, קורץ ומוציא לשון" stroke="#24123a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M78 183 60 206M162 183l18 23" fill="none" stroke-width="13"/>
+  <path d="M34 128C8 122 4 98 16 84M206 128c28 2 36-20 26-40" fill="none" stroke-width="10"/>
+  <path d="M66 58C40 46 36 22 46 6c8 16 24 22 44 28zM174 58c26-12 30-36 20-52-8 16-24 22-44 28z" fill="#ff4b33"/>
+  <circle cx="120" cy="112" r="84" fill="#ff4b33"/>
+  <circle cx="120" cy="112" r="66" fill="#fffaf0"/>
+  <path d="M120 54v7M178 112h-7M62 112h7M120 170v-5" stroke-width="5"/>
+  <circle cx="96" cy="98" r="17" fill="#fff" stroke-width="5"/>
+  <circle cx="101" cy="101" r="7" fill="#24123a" stroke="none"/>
+  <circle class="lid" cx="96" cy="98" r="17" fill="#ff4b33" stroke-width="5"/>
+  <path d="M131 101q14-15 29 0" fill="none"/>
+  <path d="M78 76l28 7M132 76q14-12 30-5" fill="none"/>
+  <path d="M86 128q34 14 68-4-4 32-32 32-28 0-36-28z" fill="#24123a"/>
+  <path d="M112 143q12-7 24 0v17q-2 13-12 13t-12-13z" fill="#ff8fa0" stroke-width="5"/>
+</svg>
+<h1>דני שובבני</h1>
+<p class="motto">״המערכת המתוחכמת לשובבים, לאמיצים״</p>
+<label class="pick">בחירת צילום מסך<input type="file" id="file" accept="image/*"></label>
+<p class="how">השעה שלמעלה תהפוך לשעה של עכשיו.</p>
 <p id="status" role="status"></p>
 <p id="hint" hidden>בטלפון: לחיצה ארוכה על התמונה כדי לשמור אותה.</p>
 <a id="save" hidden>הורדת התמונה</a>
 <img id="out" alt="צילום המסך עם השעה המעודכנת" hidden>
+</main>
 
 <script>
 const FONT = '-apple-system, system-ui, Roboto, sans-serif';
@@ -124,7 +185,7 @@ $('file').onchange = async e => {
   const file = e.target.files[0];
   if (!file) return;
   $('out').hidden = $('save').hidden = $('hint').hidden = true;
-  $('status').textContent = 'מחפש את השעה…';
+  $('status').textContent = 'דני מחפש את השעה…';
   try {
     const image = await createImageBitmap(file);
     const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
@@ -132,13 +193,15 @@ $('file').onchange = async e => {
     ctx.drawImage(image, 0, 0);
     const now = new Date();
     const text = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-    if (!replaceTime(ctx, text)) { $('status').textContent = 'לא מצאתי שעה בראש התמונה.'; return; }
+    if (!replaceTime(ctx, text)) { $('status').textContent = 'דני חיפש ולא מצא שעה בראש התמונה.'; return; }
     const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
     URL.revokeObjectURL($('out').src);
     $('out').src = $('save').href = URL.createObjectURL(blob);
     $('save').download = 'screenshot.png';
-    $('status').textContent = `השעה עודכנה ל-${text}`;
+    $('status').textContent = `שובבות הושלמה! השעה עכשיו ${text}`;
     $('out').hidden = $('hint').hidden = false;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('dani').animate({ rotate: ['0deg', '-9deg', '8deg', '-5deg', '3deg', '0deg'] }, { duration: 600, easing: 'ease-out' });
     $('save').hidden = window !== window.top; // downloads are blocked inside the shared page's frame
   } catch {
     $('status').textContent = 'לא הצלחתי לפתוח את התמונה. כדאי לנסות PNG או JPG.';
