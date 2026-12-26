@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עדכון שעה בצילום מסך</title>
+<meta name="claude:search" content="A Hebrew tool that updates the clock in a phone screenshot. You pick a screenshot, it finds the time in the status bar and replaces it with the current time, keeping size, colour and position. Plain white page with one file button and the resulting image.">
+<style>
+  :root { color-scheme: light; background: #fff; color: #000; }
+  body { font: 18px system-ui; max-width: 420px; margin: 40px auto; padding: 0 16px; text-align: center; }
+  input { font: inherit; max-width: 100%; }
+  img { width: 100%; margin-top: 16px; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<h1>עדכון שעה בצילום מסך</h1>
+<label>בחירת צילום מסך<br><input type="file" id="file" accept="image/*"></label>
+<p id="status" role="status"></p>
+<p id="hint" hidden>בטלפון: לחיצה ארוכה על התמונה כדי לשמור אותה.</p>
+<a id="save" hidden>הורדת התמונה</a>
+<img id="out" alt="צילום המסך עם השעה המעודכנת" hidden>
+
+<script>
+const FONT = '-apple-system, system-ui, Roboto, sans-serif';
+const luma = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+
+// Bounding boxes of the connected shapes in a 0/1 mask.
+function shapes(mask, w, h) {
+  const boxes = [];
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start]) continue;
+    mask[start] = 0;
+    const stack = [start];
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    while (stack.length) {
+      const p = stack.pop(), x = p % w, y = (p - x) / w;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++)
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++)
+          if (mask[ny * w + nx]) { mask[ny * w + nx] = 0; stack.push(ny * w + nx); }
+    }
+    boxes.push({ x0, x1, y0, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+  }
+  return boxes;
+}
+
+// A time is a colon (two stacked dots) with 1-2 digits before it and exactly 2 after it.
+function matchTime(boxes) {
+  const dots = boxes.filter(b => b.w >= 2 && b.h >= 2 && b.w <= b.h * 1.6 && b.h <= b.w * 1.6);
+  const found = [];
+  for (const top of dots) for (const bottom of dots) {
+    const size = Math.max(top.h, bottom.h), gap = bottom.y0 - top.y1;
+    if (gap < size * 0.5 || gap > size * 5 || Math.abs(top.x0 - bottom.x0) > size * 0.4 ||
+        Math.abs(top.h - bottom.h) > size * 0.4) continue;
+    const span = bottom.y1 - top.y0 + 1;
+    const digits = boxes.filter(b => b.h > span && b.h < span * 2.2 && b.w < b.h * 0.95 &&
+      b.y0 <= top.y0 && b.y1 >= bottom.y1 - size * 0.5).sort((a, b) => a.x0 - b.x0);
+    const near = (a, b) => b.x0 - a.x1 < span * 0.6;
+    const before = [], after = [];
+    for (const d of digits.filter(d => d.x1 < top.x0).reverse())
+      if (near(d, before[0] || top)) before.unshift(d); else break;
+    for (const d of digits.filter(d => d.x0 > top.x1))
+      if (near(after.at(-1) || top, d)) after.push(d); else break;
+    if (before.length < 1 || before.length > 2 || after.length !== 2) continue;
+    const all = [...before, ...after];
+    const x1 = all.at(-1).x1;
+    const y0 = Math.min(...all.map(d => d.y0)), y1 = Math.max(...all.map(d => d.y1));
+    const iconAfter = boxes.some(b => b.x0 > x1 && b.x0 - x1 < y1 - y0 && b.y0 < y1 && b.y1 > y0);
+    found.push({ x0: all[0].x0, x1, y0, y1, iconAfter });
+  }
+  return found.sort((a, b) => a.y0 - b.y0)[0];
+}
+
+function findTime(ctx) {
+  const w = ctx.canvas.width, h = Math.min(ctx.canvas.height, Math.round(w * 0.2));
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const l = Float32Array.from({ length: w * h }, (_, i) => luma(data, i * 4));
+  const background = l.slice().sort()[l.length >> 1];
+  for (const threshold of [110, 70, 40]) for (const sign of [1, -1]) {
+    const box = matchTime(shapes(Uint8Array.from(l, v => (v - background) * sign > threshold), w, h));
+    if (box) return box;
+  }
+}
+
+function replaceTime(ctx, text) {
+  const box = findTime(ctx);
+  if (!box) return false;
+  const height = box.y1 - box.y0 + 1, pad = Math.max(2, Math.round(height * 0.12));
+  const x = Math.max(0, box.x0 - pad), y = Math.max(0, box.y0 - pad);
+  const area = ctx.getImageData(x, y, box.x1 + pad + 1 - x, box.y1 + pad + 1 - y);
+  const { data, width: aw, height: ah } = area;
+
+  // Text colour: the pixel furthest from the background.
+  const base = luma(data, 0);
+  let ink = 0;
+  for (let i = 0; i < data.length; i += 4)
+    if (Math.abs(luma(data, i) - base) > Math.abs(luma(data, ink) - base)) ink = i;
+  const color = `rgb(${data[ink]},${data[ink + 1]},${data[ink + 2]})`;
+
+  // shortcut: erases by blending the rows above and below, a busy wallpaper may smear; use inpainting then.
+  for (let cx = 0; cx < aw; cx++) for (let cy = 1; cy < ah - 1; cy++) for (let c = 0; c < 3; c++) {
+    const top = data[cx * 4 + c], bottom = data[((ah - 1) * aw + cx) * 4 + c];
+    data[(cy * aw + cx) * 4 + c] = top + (bottom - top) * cy / (ah - 1);
+  }
+  ctx.putImageData(area, x, y);
+
+  ctx.font = `600 100px ${FONT}`;
+  const m = ctx.measureText('0');
+  const scale = height / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+  ctx.font = `600 ${100 * scale}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.direction = 'ltr';
+  ctx.textAlign = 'left';
+  // Next to an icon (silent bell, location) keep the right edge, so a wider time does not touch it.
+  const t = ctx.measureText(text), right = box.x1 + 1 - t.actualBoundingBoxRight;
+  const center = (box.x0 + box.x1 + 1 - t.width) / 2;
+  ctx.fillText(text, box.iconAfter ? right : center, box.y1 + 1 - m.actualBoundingBoxDescent * scale);
+  return true;
+}
+
+const $ = id => document.getElementById(id);
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('out').hidden = $('save').hidden = $('hint').hidden = true;
+  $('status').textContent = 'מחפש את השעה…';
+  try {
+    const image = await createImageBitmap(file);
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    const now = new Date();
+    const text = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (!replaceTime(ctx, text)) { $('status').textContent = 'לא מצאתי שעה בראש התמונה.'; return; }
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+    URL.revokeObjectURL($('out').src);
+    $('out').src = $('save').href = URL.createObjectURL(blob);
+    $('save').download = 'screenshot.png';
+    $('status').textContent = `השעה עודכנה ל-${text}`;
+    $('out').hidden = $('hint').hidden = false;
+    $('save').hidden = window !== window.top; // downloads are blocked inside the shared page's frame
+  } catch {
+    $('status').textContent = 'לא הצלחתי לפתוח את התמונה. כדאי לנסות PNG או JPG.';
+  }
+};
+
+// Self-check: open index.html#test
+function selfCheck() {
+  const results = [];
+  for (const [time, bg, fg, x] of [['9:41', '#fff', '#000', 220], ['21:07', '#111', '#fff', 220],
+                                   ['11:11', '#3a7', '#fff', 950], ['', '#fff', '#000', 220]]) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1179, height: 2556 });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 1179, 2556);
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.roundRect(400, 40, 378, 110, 55); ctx.fill();
+    ctx.fillStyle = fg; ctx.font = `600 51px ${FONT}`; ctx.direction = 'ltr'; ctx.textAlign = 'center';
+    ctx.fillText(time, x, 115);
+    const before = findTime(ctx), replaced = replaceTime(ctx, '18:25'), after = findTime(ctx);
+    results.push(time
+      ? replaced && Math.abs((before.x0 + before.x1) / 2 - x) < 8 && !!after &&
+        Math.abs(after.y1 - before.y1) <= 2 && Math.abs((after.y1 - after.y0) - (before.y1 - before.y0)) <= 2
+      : !replaced);
+  }
+  // An icon 12px after the time: the gap must survive a wider time.
+  const ctx = Object.assign(document.createElement('canvas'), { width: 1179, height: 2556 }).getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1179, 2556);
+  ctx.fillStyle = '#000'; ctx.font = `600 51px ${FONT}`; ctx.direction = 'ltr';
+  ctx.fillText('9:56', 150, 115);
+  const before = findTime(ctx);
+  ctx.fillRect(before.x1 + 13, before.y0, 36, 36);
+  results.push(replaceTime(ctx, '22:48') && Math.abs(findTime(ctx).x1 - before.x1) <= 1);
+  return results;
+}
+if (location.hash === '#test') $('status').textContent = selfCheck().every(Boolean) ? 'test passed' : 'test FAILED';
+</script>
+</body>
+</html>
